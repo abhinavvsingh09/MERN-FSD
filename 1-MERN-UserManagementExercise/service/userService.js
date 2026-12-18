@@ -1,105 +1,128 @@
+
 const User = require("../model/userSchema");
 const bcrypt = require("bcryptjs");
+const mongoose = require("mongoose");
 
-// ADD USER
+
 const addUser = async (userData) => {
+  const data = { ...userData };
 
-    const existingUser = await User.findOne({
-        email: userData.email
-    });
-
-    if (existingUser) {
-        const error = new Error("Email already exists");
-        error.statusCode = 409;
-        throw error;
+  if (data.password !== undefined) {
+    if (
+      typeof data.password !== "string" ||
+      data.password.length < 8
+    ) {
+      const error = new Error(
+        "Password must be at least 8 characters"
+      );
+      error.statusCode = 400;
+      throw error;
     }
 
-    // Hash password before saving
-    const hashedPassword = await bcrypt.hash(
-        userData.password,
-        10
-    );
+    data.password = await bcrypt.hash(data.password, 10);
+  }
 
-    userData.password = hashedPassword;
+  const user = await User.create(data);
 
-    const user = await User.create(userData);
+  const result = user.toObject();
+  delete result.password;
 
-    return user;
+  return result;
 };
 
 
-// GET ALL USERS
 const getAllUsers = async () => {
-
-    const users = await User.find().select("-password");
-
-    return users;
+  const users = await User.find().select("-password");
+  return users;
 };
 
-
-// GET A USER
 const getAUser = async (userId) => {
+  if (!mongoose.isValidObjectId(userId)) {
+    const error = new Error("Invalid user ID");
+    error.statusCode = 400;
+    throw error;
+  }
 
-    const user = await User.findById(userId).select("-password");
+  const user = await User.findById(userId).select("-password");
 
-    if (!user) {
-        const error = new Error("User not found");
-        error.statusCode = 404;
-        throw error;
-    }
+  if (!user) {
+    const error = new Error("User not found");
+    error.statusCode = 404;
+    throw error;
+  }
 
-    return user;
+  return user;
 };
 
-
-// UPDATE USER
 const updateUser = async (userId, updateData) => {
+  if (!mongoose.isValidObjectId(userId)) {
+    const error = new Error("Invalid user ID");
+    error.statusCode = 400;
+    throw error;
+  }
 
-    if (updateData.password) {
-        updateData.password = await bcrypt.hash(
-            updateData.password,
-            10
-        );
+  if (!updateData || Object.keys(updateData).length === 0) {
+    const error = new Error("Request body cannot be empty");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const user = await User.findById(userId);
+
+  if (!user) {
+    const error = new Error("User not found");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const data = { ...updateData };
+
+ if (data.password !== undefined) {
+  if (typeof data.password !== "string" || data.password.length < 8) {
+    const error = new Error("Password must be at least 8 characters");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  data.password = await bcrypt.hash(data.password, 10);
+}
+
+  Object.keys(data).forEach((key) => {
+    if (["name", "email", "password", "age", "role"].includes(key)) {
+      user.set(key, data[key]);
     }
+  });
 
-    const user = await User.findByIdAndUpdate(
-        userId,
-        updateData,
-        {
-            new: true,
-            runValidators: true
-        }
-    ).select("-password");
+  await user.save();
 
-    if (!user) {
-        const error = new Error("User not found");
-        error.statusCode = 404;
-        throw error;
-    }
+  const result = user.toObject();
+  delete result.password;
 
-    return user;
+  return result;
 };
 
-
-// DELETE USER
 const deleteUser = async (userId) => {
+  if (!mongoose.isValidObjectId(userId)) {
+    const error = new Error("Invalid user ID");
+    error.statusCode = 400;
+    throw error;
+  }
 
-    const user = await User.findByIdAndDelete(userId);
+  const user = await User.findByIdAndDelete(userId);
 
-    if (!user) {
-        const error = new Error("User not found");
-        error.statusCode = 404;
-        throw error;
-    }
+  if (!user) {
+    const error = new Error("User not found");
+    error.statusCode = 404;
+    throw error;
+  }
 
-    return user;
+  return user;
 };
-
 
 module.exports = {
-    addUser,
-    getAllUsers,
-    getAUser,
-    updateUser,
-    deleteUser
+  addUser,
+  getAllUsers,
+  getAUser,
+  updateUser,
+  deleteUser
 };
