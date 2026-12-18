@@ -1,5 +1,11 @@
 
 const Request = require("../model/Request");
+const mongoose = require("mongoose");
+
+// Helper: Format validation errors
+const getValidationErrors = (error) => {
+  return Object.values(error.errors || {}).map((e) => e.message);
+};
 
 // Create a new loan request
 exports.createRequest = async (req, res) => {
@@ -11,18 +17,26 @@ exports.createRequest = async (req, res) => {
       loanType,
       amount,
       tenureMonths,
-      purpose
+      purpose,
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
-      message: "Loan request created successfully",
-      request
+      message: "Request created successfully",
+      data: request,
     });
   } catch (error) {
-    res.status(400).json({
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: getValidationErrors(error),
+      });
+    }
+
+    return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Internal server error",
     });
   }
 };
@@ -34,15 +48,16 @@ exports.getMyRequests = async (req, res) => {
       .populate("user", "name email role")
       .populate("reviewedBy", "name email");
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
+      message: "Requests fetched successfully",
       count: requests.length,
-      requests
+      data: requests,
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Internal server error",
     });
   }
 };
@@ -50,14 +65,23 @@ exports.getMyRequests = async (req, res) => {
 // Get a single request
 exports.getRequestById = async (req, res) => {
   try {
-    const request = await Request.findById(req.params.id)
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid request id",
+      });
+    }
+
+    const request = await Request.findById(id)
       .populate("user", "name email role")
       .populate("reviewedBy", "name email");
 
     if (!request) {
       return res.status(404).json({
         success: false,
-        message: "Request not found"
+        message: "Request not found",
       });
     }
 
@@ -67,73 +91,97 @@ exports.getRequestById = async (req, res) => {
     if (!isOwner && !isAdmin) {
       return res.status(403).json({
         success: false,
-        message: "Not authorized to view this request"
+        message: "Access denied: you can only access your own requests",
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      request
+      message: "Request fetched successfully",
+      data: request,
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Internal server error",
     });
   }
 };
 
-
 // Update a pending loan request
 exports.updateRequest = async (req, res) => {
   try {
-    const request = await Request.findById(req.params.id);
+    const { id } = req.params;
+    const allowedFields = ["loanType", "amount", "tenureMonths", "purpose"];
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid request id",
+      });
+    }
+
+    const keys = Object.keys(req.body);
+
+    if (keys.some((key) => !allowedFields.includes(key))) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Only loanType, amount, tenureMonths and purpose can be edited",
+      });
+    }
+
+    if (keys.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No fields provided to update",
+      });
+    }
+
+    const request = await Request.findById(id);
 
     if (!request) {
       return res.status(404).json({
         success: false,
-        message: "Request not found"
+        message: "Request not found",
       });
     }
 
     if (!request.user.equals(req.user.id)) {
       return res.status(403).json({
         success: false,
-        message: "Not authorized to update this request"
+        message:
+          "Access denied: only the owner can edit or cancel this request",
       });
     }
 
     if (request.status !== "PENDING") {
-      return res.status(400).json({
+      return res.status(409).json({
         success: false,
-        message: "Only pending requests can be updated"
+        message: `Request is already ${request.status} and cannot be changed`,
       });
     }
 
-    const allowedFields = [
-      "loanType",
-      "amount",
-      "tenureMonths",
-      "purpose"
-    ];
-
-    allowedFields.forEach((field) => {
-      if (req.body[field] !== undefined) {
-        request[field] = req.body[field];
-      }
-    });
-
+    Object.assign(request, req.body);
     await request.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Request updated successfully",
-      request
+      data: request,
     });
   } catch (error) {
-    res.status(400).json({
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: getValidationErrors(error),
+      });
+    }
+
+    return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Internal server error",
     });
   }
 };
@@ -141,41 +189,51 @@ exports.updateRequest = async (req, res) => {
 // Cancel a pending loan request
 exports.cancelRequest = async (req, res) => {
   try {
-    const request = await Request.findById(req.params.id);
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid request id",
+      });
+    }
+
+    const request = await Request.findById(id);
 
     if (!request) {
       return res.status(404).json({
         success: false,
-        message: "Request not found"
+        message: "Request not found",
       });
     }
 
     if (!request.user.equals(req.user.id)) {
       return res.status(403).json({
         success: false,
-        message: "Not authorized to cancel this request"
+        message:
+          "Access denied: only the owner can edit or cancel this request",
       });
     }
 
     if (request.status !== "PENDING") {
-      return res.status(400).json({
+      return res.status(409).json({
         success: false,
-        message: "Only pending requests can be cancelled"
+        message: `Request is already ${request.status} and cannot be changed`,
       });
     }
 
     request.status = "CANCELLED";
     await request.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "Request cancelled successfully",
-      request
+      data: request,
     });
   } catch (error) {
-    res.status(400).json({
+    return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Internal server error",
     });
   }
 };
@@ -187,70 +245,85 @@ exports.getAllRequests = async (req, res) => {
       .populate("user", "name email role")
       .populate("reviewedBy", "name email");
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
+      message: "Requests fetched successfully",
       count: requests.length,
-      requests
+      data: requests,
     });
   } catch (error) {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Internal server error",
     });
   }
 };
 
-// Admin: Approve or reject a pending request
+// Admin: Approve or reject a request
 exports.updateRequestStatus = async (req, res) => {
   try {
+    const { id } = req.params;
     const { status, remarks } = req.body;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid request id",
+      });
+    }
 
     if (!["APPROVED", "REJECTED"].includes(status)) {
       return res.status(400).json({
         success: false,
-        message: "Status must be APPROVED or REJECTED"
+        message: "Status must be APPROVED or REJECTED",
       });
     }
 
-    if (status === "REJECTED" && !remarks?.trim()) {
+    if (
+      status === "REJECTED" &&
+      (typeof remarks !== "string" || !remarks.trim())
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Remarks are required when rejecting a request"
+        message: "Remarks are required when rejecting a request",
       });
     }
 
-    const request = await Request.findById(req.params.id);
+    const request = await Request.findById(id);
 
     if (!request) {
       return res.status(404).json({
         success: false,
-        message: "Request not found"
+        message: "Request not found",
       });
     }
 
     if (request.status !== "PENDING") {
-      return res.status(400).json({
+      return res.status(409).json({
         success: false,
-        message: "Only pending requests can be reviewed"
+        message: `Request is already ${request.status} and cannot be changed`,
       });
     }
 
     request.status = status;
     request.reviewedBy = req.user.id;
     request.reviewedAt = new Date();
-    request.remarks = remarks?.trim() || "";
+    request.remarks = typeof remarks === "string" ? remarks.trim() : "";
 
     await request.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      message: `Request ${status.toLowerCase()} successfully`,
-      request
+      message:
+        status === "APPROVED"
+          ? "Request approved successfully"
+          : "Request rejected successfully",
+      data: request,
     });
   } catch (error) {
-    res.status(400).json({
+    return res.status(500).json({
       success: false,
-      message: error.message
+      message: "Internal server error",
     });
   }
 };

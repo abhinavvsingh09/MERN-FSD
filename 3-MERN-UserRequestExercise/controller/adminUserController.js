@@ -3,15 +3,15 @@ const User = require("../model/userSchema");
 const Request = require("../model/Request");
 const mongoose = require("mongoose");
 
-// Get requests belonging to a particular user
-exports.getUserRequests = async (req, res, next) => {
+// Admin: Get all requests belonging to a specific user
+exports.getUserRequests = async (req, res) => {
   try {
     const { id } = req.params;
 
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid user id"
+        message: "Invalid user ID",
       });
     }
 
@@ -20,7 +20,7 @@ exports.getUserRequests = async (req, res, next) => {
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "User not found"
+        message: "User not found",
       });
     }
 
@@ -28,13 +28,16 @@ exports.getUserRequests = async (req, res, next) => {
       .populate("user", "name email role")
       .populate("reviewedBy", "name email");
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
+      message: "Requests fetched successfully",
       count: requests.length,
-      data: requests
+      data: requests,
     });
   } catch (error) {
-    next(error);
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error",
+    });
   }
 };
-
