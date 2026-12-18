@@ -1,6 +1,5 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { useNavigate } from "react-router";
 import axiosClient from "../api/axiosClient";
 import {
   registerUser,
@@ -9,7 +8,7 @@ import {
   logoutUser,
 } from "../api/authApi";
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -21,6 +20,7 @@ export const AuthProvider = ({ children }) => {
       try {
         const res = await getProfile({ skipAuthRefresh: true });
         const data = res.data.data;
+
         setUser(data?.user ?? data);
         setStatus("authenticated");
       } catch {
@@ -37,6 +37,7 @@ export const AuthProvider = ({ children }) => {
       (response) => response,
       (error) => {
         const url = error.config?.url || "";
+
         const excluded =
           error.config?.skipAuthRefresh ||
           url.includes("/auth/login") ||
@@ -57,14 +58,18 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  const register = (data) => registerUser(data);
+  const register = async (data) => {
+    return await registerUser(data);
+  };
 
   const login = async (credentials) => {
     const res = await loginUser(credentials);
     const data = res.data.data;
+
     setUser(data?.user ?? data);
     setStatus("authenticated");
     setSessionMessage("");
+
     return res;
   };
 
@@ -74,13 +79,17 @@ export const AuthProvider = ({ children }) => {
     } finally {
       setUser(null);
       setStatus("guest");
+      setSessionMessage("");
     }
   };
 
   const reloadProfile = async () => {
     const res = await getProfile();
     const data = res.data.data;
+
     setUser(data?.user ?? data);
+    setStatus("authenticated");
+
     return res;
   };
 

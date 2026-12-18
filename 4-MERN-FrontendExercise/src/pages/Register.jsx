@@ -14,14 +14,18 @@ export default function Register() {
     password: "",
     age: "",
   });
+
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setSuccess("");
 
     const errors = validateRegister(form);
+
     if (Object.keys(errors).length) {
       setError(Object.values(errors).join(", "));
       return;
@@ -29,18 +33,31 @@ export default function Register() {
 
     try {
       setLoading(true);
-      await register({ ...form, age: Number(form.age) });
-      alert("Registration successful! Please login.");
-      navigate("/login");
+
+      await register({
+        ...form,
+        age: Number(form.age),
+      });
+
+      setSuccess("Registration successful! Please login.");
+
+      setTimeout(() => {
+        navigate("/login", { replace: true });
+      }, 1500);
     } catch (err) {
-      setError(err.response?.data?.message || "Registration failed");
+      setError(
+        !err.response
+          ? "Unable to connect to server. Please try again."
+          : err.response.data?.message || "Registration failed"
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const update = (e) =>
+  const update = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+  };
 
   return (
     <div className="auth-container">
@@ -48,6 +65,7 @@ export default function Register() {
         <h2>Create Account</h2>
 
         {error && <p className="error">{error}</p>}
+        {success && <p className="success">{success}</p>}
 
         <input
           name="name"
@@ -80,11 +98,13 @@ export default function Register() {
           onChange={update}
         />
 
-        <button disabled={loading}>
+        <button type="submit" disabled={loading}>
           {loading ? "Registering..." : "Register"}
         </button>
 
-        <p>Already registered? <Link to="/login">Login</Link></p>
+        <p>
+          Already registered? <Link to="/login">Login</Link>
+        </p>
       </form>
     </div>
   );

@@ -1,5 +1,4 @@
 
-
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext";
@@ -7,8 +6,11 @@ import { useAuth } from "../context/AuthContext";
 export default function Dashboard() {
   const { user, logout, reloadProfile } = useAuth();
   const navigate = useNavigate();
+
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const isAdmin = user?.role === "ADMIN";
 
   const handleReload = async () => {
     try {
@@ -25,7 +27,7 @@ export default function Dashboard() {
   const handleLogout = async () => {
     try {
       await logout();
-      navigate("/login");
+      navigate("/login", { replace: true });
     } catch {
       setMessage("Logout failed. Please try again.");
     }
@@ -34,8 +36,9 @@ export default function Dashboard() {
   return (
     <div className="dashboard">
       <div className="dashboard-card">
-        <h1>Welcome, {user?.name || "User"}!</h1>
-        <p>You are successfully logged in.</p>
+        <h1>{isAdmin ? "Admin Dashboard" : "Customer Dashboard"}</h1>
+
+        <p>Welcome, {user?.name || user?.email || "User"}!</p>
 
         <div className="profile">
           <p><strong>Name:</strong> {user?.name || "N/A"}</p>
@@ -57,4 +60,3 @@ export default function Dashboard() {
     </div>
   );
 }
-

@@ -15,8 +15,10 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setSessionMessage("");
 
     const errors = validateLogin(form);
+
     if (Object.keys(errors).length) {
       setError(Object.values(errors).join(", "));
       return;
@@ -25,9 +27,13 @@ export default function Login() {
     try {
       setLoading(true);
       await login(form);
-      navigate("/dashboard");
+      navigate("/dashboard", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || "Login failed");
+      setError(
+        !err.response
+          ? "Unable to connect to server. Please check your internet connection."
+          : err.response.data?.message || "Invalid email or password"
+      );
     } finally {
       setLoading(false);
     }
@@ -45,21 +51,27 @@ export default function Login() {
           type="email"
           placeholder="Email"
           value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
+          onChange={(e) =>
+            setForm({ ...form, email: e.target.value })
+          }
         />
 
         <input
           type="password"
           placeholder="Password"
           value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
+          onChange={(e) =>
+            setForm({ ...form, password: e.target.value })
+          }
         />
 
-        <button disabled={loading}>
+        <button type="submit" disabled={loading}>
           {loading ? "Logging in..." : "Login"}
         </button>
 
-        <p>Don't have an account? <Link to="/register">Register</Link></p>
+        <p>
+          Don't have an account? <Link to="/register">Register</Link>
+        </p>
       </form>
     </div>
   );

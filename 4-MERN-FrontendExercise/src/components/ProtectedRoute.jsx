@@ -5,9 +5,13 @@ import { useAuth } from "../context/AuthContext";
 export default function ProtectedRoute({ children }) {
   const { status } = useAuth();
 
-  if (status === "loading") return <p>Checking session...</p>;
+  if (status === "loading") {
+    return <p>Checking session...</p>;
+  }
 
-  return status === "authenticated"
-    ? children
-    : <Navigate to="/login" replace />;
+  if (status !== "authenticated") {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
 }
