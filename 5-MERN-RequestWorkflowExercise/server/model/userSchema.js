@@ -2,36 +2,50 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
-const userSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: true,
-    trim: true
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: [true, "Name is required"],
+      trim: true
+    },
+    email: {
+      type: String,
+      required: [true, "Email is required"],
+      unique: true,
+      lowercase: true,
+      trim: true,
+      match: [
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+        "Please enter a valid email"
+      ]
+    },
+    password: {
+      type: String,
+      required: [true, "Password is required"],
+      minlength: 8,
+      validate: {
+        validator: function (value) {
+          return /[A-Z]/.test(value) &&
+            /[a-z]/.test(value) &&
+            /[^A-Za-z0-9]/.test(value);
+        },
+        message: "Password must contain uppercase, lowercase and special characters"
+      }
+    },
+    age: {
+      type: Number,
+      required: [true, "Age is required"],
+      min: 18
+    },
+    role: {
+      type: String,
+      enum: ["USER", "ADMIN"],
+      default: "USER"
+    }
   },
-  email: {
-    type: String,
-    required: true,
-    unique: true,
-    lowercase: true,
-    trim: true,
-    match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  },
-  password: {
-    type: String,
-    required: true,
-    minlength: 8
-  },
-  age: {
-    type: Number,
-    required: true,
-    min: 18
-  },
-  role: {
-    type: String,
-    enum: ["USER", "ADMIN"],
-    default: "USER"
-  }
-}, { timestamps: true });
+  { timestamps: true }
+);
 
 userSchema.pre("save", async function () {
   if (!this.isModified("password")) return;

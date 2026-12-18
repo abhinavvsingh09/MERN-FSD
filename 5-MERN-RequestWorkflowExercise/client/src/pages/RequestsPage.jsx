@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAllRequests, getMyRequests } from "../api/requestApi";
@@ -12,14 +13,17 @@ export default function RequestsPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
 
+  const isAdmin = user?.role === "ADMIN";
+
   const loadRequests = async () => {
     setLoading(true);
+
     try {
-      const res = user?.role === "ADMIN"
+      const res = isAdmin
         ? await getAllRequests()
         : await getMyRequests();
 
-      setRequests(res.data.requests || res.data.data?.requests || res.data.data || []);
+      setRequests(Array.isArray(res.data.data) ? res.data.data : []);
       setMessage("");
     } catch (err) {
       setMessage(err.response?.data?.message || "Could not load requests");
@@ -36,51 +40,76 @@ export default function RequestsPage() {
     ? requests
     : requests.filter((r) => r.status === filter);
 
+  const statuses = isAdmin
+    ? ["PENDING", "APPROVED", "REJECTED", "CANCELLED"]
+    : ["DRAFT", "PENDING", "APPROVED", "REJECTED", "CANCELLED"];
+
   return (
     <main className="container">
-      <h1>{user?.role === "ADMIN" ? "All Requests" : "My Requests"}</h1>
+      <h1>{isAdmin ? "All Requests" : "My Requests"}</h1>
+
       <Link to="/dashboard">Dashboard</Link>
-      {user?.role === "USER" && <Link to="/requests/new"> New Request</Link>}
+
+      {!isAdmin && <Link to="/requests/new"> New Request</Link>}
 
       <div>
         <label>Filter: </label>
-        <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+
+        <select
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
           <option value="ALL">All</option>
-          {["DRAFT", "PENDING", "APPROVED", "REJECTED", "CANCELLED"].map(s =>
-            <option key={s} value={s}>{s}</option>
-          )}
+          {statuses.map((status) => (
+            <option key={status} value={status}>
+              {status}
+            </option>
+          ))}
         </select>
+
         <button onClick={loadRequests}>Reload</button>
       </div>
 
       <Message message={message} />
-      {loading ? <p>Loading...</p> : (
-        filtered.length === 0 ? <p>No requests found.</p> : (
-          <table>
-            <thead>
-              <tr>
-                <th>Loan Type</th><th>Amount</th><th>Tenure</th>
-                <th>Status</th><th>Created</th>
-                {user?.role === "ADMIN" && <th>Requester</th>}
-                <th>Details</th>
+
+      {loading ? (
+        <p>Loading...</p>
+      ) : filtered.length === 0 ? (
+        <p>No requests yet.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Loan Type</th>
+              <th>Amount</th>
+              <th>Tenure</th>
+              <th>Status</th>
+              <th>Created</th>
+              {isAdmin && <th>Requester</th>}
+              <th>Details</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {filtered.map((r) => (
+              <tr key={r._id}>
+                <td>{r.loanType}</td>
+                <td>₹{r.amount}</td>
+                <td>{r.tenureMonths} months</td>
+                <td><StatusBadge status={r.status} /></td>
+                <td>{new Date(r.createdAt).toLocaleDateString()}</td>
+
+                {isAdmin && (
+                  <td>{r.user?.name} ({r.user?.email})</td>
+                )}
+
+                <td>
+                  <Link to={`/requests/${r._id}`}>View</Link>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {filtered.map(r => (
-                <tr key={r._id}>
-                  <td>{r.loanType}</td>
-                  <td>₹{r.amount}</td>
-                  <td>{r.tenureMonths} months</td>
-                  <td><StatusBadge status={r.status} /></td>
-                  <td>{new Date(r.createdAt).toLocaleDateString()}</td>
-                  {user?.role === "ADMIN" &&
-                    <td>{r.user?.name} ({r.user?.email})</td>}
-                  <td><Link to={`/requests/${r._id}`}>View</Link></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )
+            ))}
+          </tbody>
+        </table>
       )}
     </main>
   );

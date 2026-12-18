@@ -15,10 +15,17 @@ const register = async (req, res, next) => {
     const token = generateToken(user._id);
 
     res.cookie("token", token, cookieOptions);
+
     res.status(201).json({
       success: true,
-      message: "Registration successful",
-      data: { id: user._id, name: user.name, email: user.email, role: user.role }
+      message: "User registered successfully",
+      data: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        age: user.age,
+        role: user.role
+      }
     });
   } catch (error) {
     next(error);
@@ -31,10 +38,17 @@ const login = async (req, res, next) => {
     const token = generateToken(user._id);
 
     res.cookie("token", token, cookieOptions);
-    res.json({
+
+    res.status(200).json({
       success: true,
       message: "Login successful",
-      data: { id: user._id, name: user.name, email: user.email, role: user.role }
+      data: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        age: user.age,
+        role: user.role
+      }
     });
   } catch (error) {
     next(error);
@@ -43,12 +57,18 @@ const login = async (req, res, next) => {
 
 const logout = (req, res) => {
   res.clearCookie("token", cookieOptions);
-  res.json({ success: true, message: "Logged out successfully" });
+
+  res.status(200).json({
+    success: true,
+    message: "Logged out successfully"
+  });
 };
 
 const getMe = (req, res) => {
-  res.json({ success: true, data: req.user });
+  res.status(200).json({
+    success: true,
+    data: req.user
+  });
 };
 
 module.exports = { register, login, logout, getMe };
-
